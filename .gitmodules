@@ -1,0 +1,12 @@
+[submodule "third_party/libsodium"]
+	path = third_party/libsodium
+	url = https://github.com/jedisct1/libsodium.git
+[submodule "third_party/PQClean"]
+	path = third_party/PQClean
+	url = https://github.com/PQClean/PQClean.git
+[submodule "third_party/mbedtls"]
+	path = third_party/mbedtls
+	url = https://github.com/Mbed-TLS/mbedtls.git
+[submodule "third_party/uoscore-uedhoc"]
+	path = third_party/uoscore-uedhoc
+	url = https://github.com/eriptic/uoscore-uedhoc.git

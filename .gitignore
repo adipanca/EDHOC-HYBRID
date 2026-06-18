@@ -1,0 +1,8 @@
+# Build artifacts
+/build/
+/results/
+
+# Temporary files from PDF conversion etc.
+*.o
+*.a
+*~

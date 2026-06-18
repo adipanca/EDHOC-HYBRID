@@ -1,0 +1,145 @@
+
+\section{Performance Evaluation}
+\label{sec6}
+
+This section presents empirical performance measurements that validate and complement the analytical comparisons in Section~\ref{sec4} (Tables~\ref{table:comparison2}--\ref{table:comparison5}). We evaluate {\EDHOC} against original EDHOC (Type~0 and Type~3) \cite{RFC9528}, PQ-EDHOC \cite{FTK+25}, and PQ-EDHOC1/PQ-EDHOC2 \cite{FKF25} along three dimensions: (i) the execution time of individual cryptographic primitives, (ii) the total computation cost per role, (iii) the on-wire communication cost. The figures obtained at each stage feed into the next, so every derived value traces back to the primitive benchmarks in Table~\ref{tab:crypto_rank_dual}.
+
+The initiator runs on a Raspberry Pi~5 Model~B (8\,GB RAM), representing a resource-constrained IoT device, while the responder runs on a MacBook with an Apple M3 processor (16\,GB RAM), representing a backend server. All experiments use a direct peer-to-peer configuration to isolate cryptographic costs from network variability. Each experiment is repeated multiple times and average values are reported.
+
+The original EDHOC variants use X25519 and Ed25519; the PQ variants use ML-KEM-768 and ML-DSA-44 or KEM-only authentication, as described in Section~\ref{sec4}. The {\EDHOC} protocol combines X25519 for ECDH with ML-KEM-768 for the ephemeral PQ KEM. In practice, certificate validation may include several steps such as certificate signature verification, certificate chain validation, expiration checking, revocation checking, and policy validation. In this evaluation, only the certificate signature verification step is modeled, using Ed25519 verification for classical certificates and ML-DSA-44 verification for post-quantum certificates. The remaining validation steps, including certificate chain processing, expiration checks, revocation checks, and policy validation, are omitted for simplicity because they depend on deployment-specific PKI infrastructure and operational policies rather than the handshake protocol itself.
+
+During implementation, there are two types of costs: computational cost and network cost. Computational cost refers to the time required to complete the cryptographic operations required in the protocol, while network cost refers to the amount of data transmitted over the network during the handshake process. This evaluation will discuss both aspects in detail to provide a comprehensive overview of {\EDHOC}'s performance compared to other EDHOC variants.
+
+Computational cost is the process by which each party in the protocol performs the cryptographic operations required to complete the handshake. This includes operations such as key exchange, encryption, decryption, and signature verification. The total computation cost is calculated by summing the time required for all cryptographic operations performed by each party during the handshake. Network cost refers to the amount of data transmitted over the network during the handshake. This includes the size of the messages sent by each party, as well as any additional overhead that may arise from the protocol itself, such as headers or metadata. The total network cost is calculated by summing the sizes of all messages sent during the handshake.
+
+In our measurements, computational cost is obtained by instrumenting each cryptographic primitive individually and summing the per-operation times observed during the handshake, so that it is reported independently of any transmission delay. Network cost is reported as the number of bytes placed on the wire by each role, which is deterministic given the negotiated key, ciphertext, and signature sizes and therefore independent of the link technology. Transport of long-term credentials is performed once during an out-of-band setup phase and is excluded from the per-handshake figures. For all post-quantum operations we instantiate ML-KEM-768 and, where post-quantum signatures are required, ML-DSA-44; classical operations use X25519 and Ed25519. The cryptographic-primitive timings underlying the aggregated results are those reported in Table~\ref{tab:crypto_rank_dual}.
+
+\subsection{Total Computation Cost}
+\label{subsec:total-cost}
+Figure~\ref{fig:comp_cost} and Table~\ref{tab:comp_cost} report the total computational cost, expressed as the summed execution time of the cryptographic operations performed by each role during one handshake. As expected, the two classical EDHOC variants are the least expensive, since they rely only on X25519 and Ed25519: the initiator spends about $89\,\mu$s (Type~0) and $85\,\mu$s (Type~3), and the responder about $112\,\mu$s in both cases.
+
+Moving to post-quantum security increases the computational cost for every variant, and {\EDHOC} is no exception: as a hybrid construction it performs both an X25519 exchange and an ML-KEM-768 encapsulation, so its cost (about $197\,\mu$s for the initiator and $140\,\mu$s for the responder) is higher than that of the classical baselines. We therefore do not claim that {\EDHOC} is cheaper than classical EDHOC; the additional cost is the price of post-quantum protection.
+
+The more relevant comparison is against the other post-quantum variants. Among these, {\EDHOC} has the lowest measured computational cost on both roles. On the initiator it requires roughly $197\,\mu$s, compared with $258\,\mu$s for PQ-EDHOC1, $278\,\mu$s for PQ-EDHOC2, and $447\,\mu$s for PQ-EDHOC; on the responder it requires roughly $140\,\mu$s, compared with $235\,\mu$s, $221\,\mu$s, and $436\,\mu$s, respectively. The main reason is that {\EDHOC} authenticates the peers using static Diffie--Hellman and MAC verification rather than large post-quantum signatures, so it avoids the dominant signing and verification costs incurred by the signature-based PQ-EDHOC variant. Overall, the measurements indicate that {\EDHOC} attains post-quantum security at a computational cost that is moderately above classical EDHOC but lower than the other post-quantum variants evaluated here. Table~\ref{tab:comp_cost} per role (mean execution time of the cryptographic operations performed during one handshake, in microseconds). Lower is better.
+
+\begin{table}[t]
+\centering
+\caption{Total computation cost}
+\label{tab:comp_cost}
+\begin{tabular}{lrrr}
+\hline
+\textbf{Variant} & \textbf{Initiator ($\mu$s)} & \textbf{Responder ($\mu$s)} & \textbf{Total ($\mu$s)} \\
+\hline
+EDHOC (Type~0)~\cite{RFC9528}      & 89  & 112 & 201 \\
+EDHOC (Type~3)~\cite{RFC9528}      & 85  & 112 & 197 \\
+PQ-EDHOC~\cite{FTK+25}             & 447 & 436 & 883 \\
+PQ-EDHOC1~\cite{FKF25}             & 258 & 235 & 493 \\
+PQ-EDHOC2~\cite{FKF25}             & 278 & 221 & 499 \\
+{\EDHOC} (Section \ref{sec3})               & 197 & 140 & 337 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Total Network Cost}
+\label{subsec:total-network-cost}
+Figure~\ref{fig:network_cost} and Table~\ref{tab:net_cost} report the total network cost, measured as the number of bytes each role places on the wire during the handshake. Because these sizes are determined by the key, ciphertext, and signature lengths, they are deterministic and do not vary across trials. The classical variants are by far the most compact, sending only $213$ bytes (Type~0) and $149$ bytes (Type~3) in total, as they exchange only 32-byte X25519 elements and 64-byte Ed25519 signatures.
+
+The post-quantum variants are substantially larger because ML-KEM-768 public keys ($1184$ bytes) and ciphertexts ($1088$ bytes), and ML-DSA-44 signatures (up to $2420$ bytes), are much larger than their classical counterparts. {\EDHOC} transmits $2437$ bytes in total, which is roughly an order of magnitude more than classical EDHOC; this growth is a direct consequence of carrying post-quantum key material and is shared by all post-quantum designs.
+
+Among the post-quantum variants, {\EDHOC} is the most compact: it sends $2437$ bytes in total, against $4565$ bytes for PQ-EDHOC2, $4613$ bytes for PQ-EDHOC1, and $7170$ bytes for PQ-EDHOC. The difference comes from the authentication mechanism: {\EDHOC} authenticates via static Diffie--Hellman and MACs and therefore carries only a single ML-KEM-768 public key and ciphertext on the wire, whereas the signature-based PQ-EDHOC must transmit large ML-DSA signatures and the KEM-based variants exchange additional ciphertexts. We therefore characterise {\EDHOC} as the most communication-efficient of the post-quantum variants evaluated, while noting that it remains larger than classical EDHOC. Table~\ref{tab:net_cost} per role (bytes placed on the wire during one handshake). Long-term credential transport is performed out of band and excluded. Lower is better.
+
+\begin{table}[t]
+\centering
+\caption{Total network cost }
+\label{tab:net_cost}
+\begin{tabular}{lrrr}
+\hline
+\textbf{Variant} & \textbf{Initiator (B)} & \textbf{Responder (B)} & \textbf{Total (B)} \\
+\hline
+EDHOC (Type~0)~\cite{RFC9528}      & 116  & 97   & 213  \\
+EDHOC (Type~3)~\cite{RFC9528}      & 84   & 65   & 149  \\
+PQ-EDHOC~\cite{FTK+25}             & 3626 & 3544 & 7170 \\
+PQ-EDHOC1~\cite{FKF25}             & 2372 & 2241 & 4613 \\
+PQ-EDHOC2~\cite{FKF25}             & 2324 & 2241 & 4565 \\
+{\EDHOC} (Section \ref{sec3})               & 1268 & 1169 & 2437 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Communication Cost Breakdown Per Message}
+\label{subsec:comm-cost-breakdown}
+Figure~\ref{fig:comm_cost_breakdown} and Table~\ref{tab:msg_breakdown} break the network cost down per message. The variants differ in the number of messages: the classical variants (Type~0 and Type~3) and {\EDHOC} complete in three messages, PQ-EDHOC and PQ-EDHOC2 use four, and PQ-EDHOC1 uses five. The breakdown shows where the post-quantum overhead is concentrated. For PQ-EDHOC, messages~2 and~3 dominate ($3527$ and $2439$ bytes) because they each carry an ML-DSA-44 signature. For the KEM-based PQ-EDHOC1 and PQ-EDHOC2, the cost is spread more evenly across messages, each carrying an ML-KEM-768 public key or ciphertext (around $1100$--$1187$ bytes per message).
+
+For {\EDHOC}, the cost is concentrated in the first two messages: message~1 ($1219$ bytes) carries the X25519 ephemeral key together with the ML-KEM-768 public key, and message~2 ($1169$ bytes) carries the X25519 ephemeral key and the ML-KEM-768 ciphertext. Message~3 is small ($49$ bytes) because authentication is completed with a MAC rather than a signature. This explains why {\EDHOC} avoids the large signature-bearing messages of PQ-EDHOC while still establishing post-quantum-secure keying material. The per-message view thus identifies the single KEM public key and the single KEM ciphertext as the components that dominate the communication cost of {\EDHOC}. Table~\ref{tab:msg_breakdown} A dash (--) indicates the message is not used by that variant; arrows give the direction (I:~initiator, R:~responder).
+
+\begin{table}[t]
+\centering
+\caption{Per-message communication cost (bytes on the wire)}
+\label{tab:msg_breakdown}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrr}
+\hline
+ & \textbf{M1} & \textbf{M2} & \textbf{M3} & \textbf{M4} & \textbf{M5} & \textbf{Total} \\
+\textbf{Variant} & {\footnotesize I$\rightarrow$R} & {\footnotesize R$\rightarrow$I} & {\footnotesize I$\rightarrow$R} & {\footnotesize R$\rightarrow$I} & {\footnotesize I$\rightarrow$R} & \\
+\hline
+EDHOC (Type~0)~\cite{RFC9528}  & 35   & 97   & 81   & --   & --   & 213  \\
+EDHOC (Type~3)~\cite{RFC9528}  & 35   & 65   & 49   & --   & --   & 149  \\
+PQ-EDHOC~\cite{FTK+25}         & 1187 & 3527 & 2439 & 17   & --   & 7170 \\
+PQ-EDHOC1~\cite{FKF25}         & 1187 & 1105 & 1137 & 1136 & 48   & 4613 \\
+PQ-EDHOC2~\cite{FKF25}         & 1187 & 1105 & 1137 & 1136 & --   & 4565 \\
+{\EDHOC} (Section \ref{sec3})           & 1219 & 1169 & 49   & --   & --   & 2437 \\
+\hline
+\end{tabular}
+\end{table}
+
+
+\subsection{Estimated Energy Consumption}
+\label{subsec:estimated-energy}
+Figures~\ref{fig:energy_consumption} and Tables~\ref{tab:energy_init}--\ref{tab:energy_resp} present a first-order estimate of the energy consumed by one handshake. We do not measure power directly; instead, we estimate energy from the measured costs using a simple additive model, $E \approx P_{\mathrm{cpu}}\, t_{\mathrm{cpu}} + e_{\mathrm{tx}}\, b$, which separates the two physical sources of energy in a handshake. The first term is the \emph{compute energy}: the energy spent by the processor while executing the cryptographic operations of the protocol. It is the product of the active processor power $P_{\mathrm{cpu}}$ and the measured computation time $t_{\mathrm{cpu}}$ of that role (the per-role figures of Section~\ref{subsec:total-cost}), so it captures the cost of key generation, key exchange, encapsulation, signing, verification, and authenticated encryption. The second term is the \emph{radio energy}: the energy spent by the wireless transceiver to transmit and receive the handshake messages. It is the product of the per-byte radio energy $e_{\mathrm{tx}}$ and the number of bytes $b$ exchanged during the handshake (the total of Section~\ref{subsec:total-network-cost}); because a node both sends its own messages and receives those of its peer, $b$ is the full on-wire handshake size and is therefore identical for both roles.
+
+We adopt representative platform constants, namely an active processor power of $P_{\mathrm{cpu}} = 2.0$~W and a per-byte radio energy of $e_{\mathrm{tx}} = 2.3\,\mu$J/byte for a low-power IoT transceiver (of the order of $72$~mW at $250$~kbit/s). Each role's compute energy is derived from its own measured computation time, without any cross-platform scaling factor. These constants are documented assumptions rather than measured power figures, so the absolute values should be read as indicative; the per-byte and per-cycle scaling, however, preserves the ordering between variants.
+
+The results in Tables~\ref{tab:energy_init} and~\ref{tab:energy_resp} show that the radio term dominates the energy budget for every post-quantum variant, so the energy ordering closely follows the network-cost ordering of Section~\ref{subsec:total-network-cost} and is essentially the same for the initiator and the responder. Taking the initiator as an example, the classical variants consume the least energy (about $668$ and $513\,\mu$J), since they minimise both terms. {\EDHOC} consumes more energy than classical EDHOC (about $5999\,\mu$J) because of its larger computation and transmission costs, but markedly less than the other post-quantum variants: roughly half the estimated energy of PQ-EDHOC1 ($11126\,\mu$J) and PQ-EDHOC2 ($11056\,\mu$J), and about a third of PQ-EDHOC ($17385\,\mu$J). The responder follows the same pattern, differing only in the (smaller) compute term. As the breakdown makes clear, this advantage stems almost entirely from the smaller volume of post-quantum key material that {\EDHOC} places on the wire. We emphasise that these figures are estimates derived from our timing and byte-count measurements rather than direct power measurements, and that a precise energy characterisation on the target hardware is left for future work. Tables~\ref{tab:energy_init} the \emph{initiator}, under the model $E = P_{\mathrm{cpu}} t_{\mathrm{cpu}} + e_{\mathrm{tx}} b$ with $P_{\mathrm{cpu}} = 2.0$~W and $e_{\mathrm{tx}} = 2.3\,\mu$J/byte. Compute is the processor energy for the cryptographic operations; radio is the transceiver energy for the on-wire bytes. Values are first-order estimates, not direct power measurements. Lower is better. for the \emph{responder}, under the same model and constants as Table~\ref{tab:energy_init}. Table ~\ref{tab:energy_resp} The radio term is identical to the initiator's because both roles exchange the same on-wire bytes; only the compute term differs. Values are first-order estimates, not direct power measurements. Lower is better.
+
+\begin{table}[t]
+\centering
+\caption{Estimated energy consumption per handshake}
+\label{tab:energy_init}
+\begin{tabular}{lrrr}
+\hline
+\textbf{Variant} & \textbf{Compute ($\mu$J)} & \textbf{Radio ($\mu$J)} & \textbf{Total ($\mu$J)} \\
+\hline
+EDHOC (Type~0)~\cite{RFC9528}      & 178 & 490   & 668   \\
+EDHOC (Type~3)~\cite{RFC9528}      & 170 & 343   & 513   \\
+PQ-EDHOC~\cite{FTK+25}             & 894 & 16491 & 17385 \\
+PQ-EDHOC1~\cite{FKF25}             & 516 & 10610 & 11126 \\
+PQ-EDHOC2~\cite{FKF25}             & 556 & 10500 & 11056 \\
+{\EDHOC} (Section \ref{sec3})               & 394 & 5605  & 5999  \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Estimated energy consumption per handshake}
+\label{tab:energy_resp}
+\begin{tabular}{lrrr}
+\hline
+\textbf{Variant} & \textbf{Compute ($\mu$J)} & \textbf{Radio ($\mu$J)} & \textbf{Total ($\mu$J)} \\
+\hline
+EDHOC (Type~0)~\cite{RFC9528}      & 224 & 490   & 714   \\
+EDHOC (Type~3)~\cite{RFC9528}      & 224 & 343   & 567   \\
+PQ-EDHOC~\cite{FTK+25}             & 872 & 16491 & 17363 \\
+PQ-EDHOC1~\cite{FKF25}             & 470 & 10610 & 11080 \\
+PQ-EDHOC2~\cite{FKF25}             & 442 & 10500 & 10942 \\
+{\EDHOC} (Section \ref{sec3})               & 280 & 5605  & 5885  \\
+\hline
+\end{tabular}
+\end{table}
+
+
+\subsection{Summary of Performance Evaluation}
+\label{subsec:summary-performance}
+The heatmap in Figure~\ref{fig:heatmap} shows the relative cost of each protocol normalized to {\EDHOC}, while the radar chart in Figure~\ref{fig:radar} presents the same cost ratios across the computation, communication, and estimated-energy dimensions. Taken together, the measurements support a measured rather than absolute conclusion. {\EDHOC} is not the cheapest protocol overall: the classical EDHOC variants remain less expensive in computation, communication, and estimated energy, because they do not provide post-quantum protection. The contribution of {\EDHOC} is therefore best stated relative to the post-quantum variants: among the post-quantum designs evaluated, it has the lowest measured computation cost on both roles and the smallest on-wire message size, which under our energy model also yields the lowest estimated energy. These gains stem from authenticating with static Diffie--Hellman and MACs instead of large post-quantum signatures, and from using a single hybrid ephemeral exchange. The results thus position {\EDHOC} as a favourable trade-off when post-quantum security is required, while acknowledging that this security comes at a cost relative to classical EDHOC.
+
+Finally, two caveats apply to these results. The reported figures were obtained from a controlled peer-to-peer setup intended to isolate cryptographic cost from network variability; absolute timings will differ on other hardware, and the energy figures are model-based estimates rather than direct measurements. The relative comparisons between variants, however, are governed by the cryptographic operations and message sizes each protocol uses and are expected to be stable across platforms.
