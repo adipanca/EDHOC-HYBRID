@@ -146,6 +146,10 @@ int net_send_msg(conn_t *c, const uint8_t *buf, uint32_t len)
     int r = send_frame(c->fd, buf, len);
     g_txrx_us += now_us() - t0;
     g_tx_bytes += (double)len;
+    if (g_record && g_msg_idx < MAX_MSGS) {
+        g_msg_sz[g_variant][g_msg_idx++] = len;
+        g_msg_cnt[g_variant] = (uint32_t)g_msg_idx;
+    }
     return r;
 }
 
@@ -155,6 +159,10 @@ int net_recv_msg(conn_t *c, uint8_t *buf, uint32_t cap, uint32_t *len)
     int r = recv_frame(c->fd, buf, cap, len);
     g_txrx_us += now_us() - t0;
     if (r == 0) g_rx_bytes += (double)(*len);
+    if (r == 0 && g_record && g_msg_idx < MAX_MSGS) {
+        g_msg_sz[g_variant][g_msg_idx++] = *len;
+        g_msg_cnt[g_variant] = (uint32_t)g_msg_idx;
+    }
     return r;
 }
 

@@ -123,6 +123,15 @@ extern double    g_mem_bytes;     /* bytes allocated this hs         */
 extern double    g_tx_bytes;      /* on-wire bytes sent this hs      */
 extern double    g_rx_bytes;      /* on-wire bytes received this hs  */
 
+/* Per-message on-wire sizes (ordered EDHOC message sequence) captured from
+ * the current handshake, used for MTU / fragmentation analysis. Both
+ * net_send_msg and net_recv_msg append here when g_record is set, so a single
+ * role reconstructs the full message sequence of the variant.               */
+#define MAX_MSGS 8
+extern uint32_t  g_msg_sz[V_COUNT][MAX_MSGS]; /* size of each EDHOC message  */
+extern uint32_t  g_msg_cnt[V_COUNT];          /* number of messages captured */
+extern int       g_msg_idx;                   /* cursor within current hs    */
+
 void   rec_op(op_t op, double us);      /* record one crypto op       */
 void  *bench_alloc(size_t n);           /* timed, zeroed allocation   */
 void   bench_free(void *p);
@@ -277,6 +286,8 @@ void csv_write_operation(const char *path, role_t role);
 void csv_write_overhead(const char *path, role_t role);
 void csv_write_processing(const char *path, role_t role);
 void csv_write_network(const char *path, role_t role);
+/* Per-EDHOC-message on-wire sizes for MTU / fragmentation analysis.         */
+void csv_write_packetsize(const char *path, role_t role);
 /* Energy estimate (initiator only): combines this run's measured
  * computation time and on-wire bytes with documented platform constants.
  * resp_proc_us[] carries the responder's measured per-variant computation

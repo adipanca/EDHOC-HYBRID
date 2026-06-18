@@ -80,6 +80,8 @@ int main(int argc, char **argv)
     csv_write_network(
         "results/benchmark_fullhandshake_network_p2p_responder.csv",
         ROLE_RESP);
+    csv_write_packetsize(
+        "results/benchmark_packetsize_p2p_responder.csv", ROLE_RESP);
 
     fprintf(stderr, "[Responder] done. CSVs in ./results/\n");
     return 0;

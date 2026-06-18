@@ -78,6 +78,8 @@ int main(int argc, char **argv)
     csv_write_network(
         "results/benchmark_fullhandshake_network_p2p_initiator.csv",
         ROLE_INIT);
+    csv_write_packetsize(
+        "results/benchmark_packetsize_p2p_initiator.csv", ROLE_INIT);
     csv_write_energy("results/benchmark_energy_estimate.csv", resp_proc);
 
     fprintf(stderr, "[Initiator] done. CSVs in ./results/\n");

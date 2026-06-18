@@ -56,6 +56,7 @@ void bench_hs_begin(void)
     g_tx_bytes = 0.0;
     g_rx_bytes = 0.0;
     s_precomp = 0.0;
+    g_msg_idx = 0;
     for (int op = 0; op < OP_COUNT; op++)
         g_op[g_variant][op].calls_this = 0;
     s_wall0 = now_us();
@@ -367,8 +368,27 @@ void csv_write_network(const char *path, role_t role)
     fprintf(stderr, "[csv] wrote %s\n", path);
 }
 
-/* ------------------------------------------------------------------ */
-/* Estimated energy consumption (first-order model)                    */
+/* Per-EDHOC-message on-wire sizes (one row per message) plus the largest
+ * single message per variant, which is what governs IP/adaptation-layer
+ * fragmentation at a given MTU. Sizes are the EDHOC message payloads only
+ * (the 4-byte length-prefix framing of the benchmark transport is excluded). */
+void csv_write_packetsize(const char *path, role_t role)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) { perror(path); return; }
+    fprintf(f, "type,role,msg_index,msg_bytes,max_msg_bytes,n_messages\n");
+    for (int v = 0; v < V_COUNT; v++) {
+        uint32_t cnt = g_msg_cnt[v];
+        uint32_t maxb = 0;
+        for (uint32_t i = 0; i < cnt; i++)
+            if (g_msg_sz[v][i] > maxb) maxb = g_msg_sz[v][i];
+        for (uint32_t i = 0; i < cnt; i++)
+            fprintf(f, "%s,%s,%u,%u,%u,%u\n", VARIANT_NAME[v], ROLE_NAME[role],
+                    i + 1, g_msg_sz[v][i], maxb, cnt);
+    }
+    fclose(f);
+    fprintf(stderr, "[csv] wrote %s\n", path);
+}
 /*                                                                     */
 /*   E = P_CPU_W * t_cpu[us] + E_TX_UJ_PER_BYTE * bytes   (result: uJ) */
 /*                                                                     */

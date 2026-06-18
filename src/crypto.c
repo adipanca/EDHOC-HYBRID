@@ -60,6 +60,10 @@ double    g_mem_bytes = 0.0;
 double    g_tx_bytes = 0.0;
 double    g_rx_bytes = 0.0;
 
+uint32_t  g_msg_sz[V_COUNT][MAX_MSGS];
+uint32_t  g_msg_cnt[V_COUNT];
+int       g_msg_idx = 0;
+
 void rec_op(op_t op, double us)
 {
     if (g_record) {
